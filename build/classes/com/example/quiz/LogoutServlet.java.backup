@@ -1,0 +1,100 @@
+package com.example.quiz;
+
+import java.io.IOException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+@WebServlet({"/LogoutServlet", "/logout"})
+public class LogoutServlet extends HttpServlet {
+    private static final Logger logger = Logger.getLogger(LogoutServlet.class.getName());
+    private static final long serialVersionUID = 1L;
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException {
+        processLogout(request, response);
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) 
+            throws ServletException, IOException {
+        processLogout(request, response);
+    }
+
+    private void processLogout(HttpServletRequest request, HttpServletResponse response) 
+            throws IOException {
+        HttpSession session = request.getSession(false);
+        
+        try {
+            // Log logout attempt
+            String username = "Unknown";
+            String userRole = "Unknown";
+            String ipAddress = getClientIpAddress(request);
+            
+            if (session != null) {
+                // Retrieve user information for logging
+                username = (String) session.getAttribute("username");
+                userRole = (String) session.getAttribute("role");
+                
+                if (username == null) {
+                    username = "Unknown";
+                }
+                if (userRole == null) {
+                    userRole = "Unknown";
+                }
+                
+                // Invalidate the session
+                session.invalidate();
+                
+                logger.log(Level.INFO, "User logout successful - Username: {0}, Role: {1}, IP: {2}", 
+                    new Object[]{username, userRole, ipAddress});
+            } else {
+                logger.log(Level.WARNING, "Logout attempt with no active session - IP: {0}", ipAddress);
+            }
+            
+            // Clear client-side cache
+            clearCache(response);
+            
+            // Redirect to login page with success message
+            response.sendRedirect(request.getContextPath() + "/Login.jsp?message=logout_success");
+            
+        } catch (Exception e) {
+            logger.log(Level.SEVERE, "Error during logout process", e);
+            // Redirect to login page even if there's an error
+            response.sendRedirect(request.getContextPath() + "/Login.jsp");
+        }
+    }
+
+    private String getClientIpAddress(HttpServletRequest request) {
+        String xForwardedFor = request.getHeader("X-Forwarded-For");
+        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
+            return xForwardedFor.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
+    }
+
+    private void clearCache(HttpServletResponse response) {
+        // Set headers to prevent caching of sensitive pages
+        response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate"); // HTTP 1.1
+        response.setHeader("Pragma", "no-cache"); // HTTP 1.0
+        response.setDateHeader("Expires", 0); // Proxies
+    }
+
+    @Override
+    public void init() throws ServletException {
+        logger.log(Level.INFO, "LogoutServlet initialized successfully");
+    }
+
+    @Override
+    public void destroy() {
+        logger.log(Level.INFO, "LogoutServlet destroyed");
+        super.destroy();
+    }
+}
